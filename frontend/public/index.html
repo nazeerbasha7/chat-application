@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chat here!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        /* Custom light theme colors */
+        :root {
+            --bg-primary: #FBFBFD;
+            --bg-secondary: #F8FAFC;
+            --text-primary: #1E293B;
+            --text-secondary: #64748B;
+            --accent-blue: #4F8AF0;
+            --accent-light: #E0F2FE;
+            --border-light: #E2E8F0;
+            --hover-light: #F1F5F9;
+        }
+        
+        body {
+            background-color: var(--bg-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        
+        .sidebar {
+            transform: translateX(-100%);
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        .sidebar.active {
+            transform: translateX(0);
+        }
+        
+        .message-bubble {
+            max-width: 75%;
+            word-wrap: break-word;
+            position: relative;
+        }
+        
+        .message-sent {
+            background: linear-gradient(135deg, var(--accent-blue), #3B82F6);
+            color: white;
+        }
+        
+        .message-received {
+            background-color: white;
+            border: 1px solid var(--border-light);
+            color: var(--text-primary);
+        }
+        
+        .message-actions {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        
+        .message-bubble:hover .message-actions {
+            opacity: 1;
+        }
+        
+        .typing-indicator {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .search-input:focus {
+            box-shadow: 0 0 0 3px rgba(79, 138, 240, 0.1);
+        }
+        
+        /* Custom scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 2px;
+        }
+        
+        .auth-page {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .loading-spinner {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid var(--accent-blue);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            animation: shake 0.5s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Emoji picker styles */
+        .emoji-picker {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .emoji-picker .emoji-category {
+            padding: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .emoji-picker .emoji-category:hover {
+            background-color: #f1f5f9;
+        }
+
+        /* Message status indicators */
+        .message-status {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        /* Search history styles */
+        .search-history {
+            background: #f8fafc;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        /* Group chat styles */
+        .group-avatar {
+            position: relative;
+            display: inline-block;
+        }
+
+        .group-avatar .member-count {
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            background: var(--accent-blue);
+            color: white;
+            font-size: 10px;
+            padding: 2px 4px;
+            border-radius: 50%;
+            min-width: 16px;
+            text-align: center;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 768px) {
+            .message-bubble {
+                max-width: 85%;
+            }
+            
+            .sidebar {
+                width: 100vw;
+            }
+            
+            .chat-header-mobile {
+                padding: 12px 16px;
+            }
+        }
+
+        /* Reaction picker */
+        .reaction-picker {
+            display: flex;
+            gap: 4px;
+            background: white;
+            padding: 8px;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            margin-bottom: 8px;
+            z-index: 10;
+        }
+
+        .reaction-picker .emoji {
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 50%;
+            transition: transform 0.2s;
+        }
+
+        .reaction-picker .emoji:hover {
+            transform: scale(1.2);
+        }
+
+        /* Message reactions */
+        .message-reactions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 4px;
+        }
+
+        .reaction {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 2px 6px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            cursor: pointer;
+        }
+
+        .reaction.reacted {
+            background: #dbeafe;
+            border-color: var(--accent-blue);
+        }
+
+        .chat-item {
+            transition: all 0.2s;
+        }
+
+        .chat-item:hover {
+            transform: translateX(2px);
+        }
+
+        .chat-item.pinned {
+            background-color: #fef3cd;
+            border-left: 3px solid #f59e0b;
+        }
+
+        .user-status-indicator {
+            position: absolute;
+            bottom: -2px;
+            right: -2px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .status-online { background-color: #10b981; }
+        .status-away { background-color: #f59e0b; }
+        .status-busy { background-color: #ef4444; }
+        .status-offline { background-color: #6b7280; }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Login Page -->
+    <div id="loginPage" class="auth-page flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">chat here!</h1>
+                <p class="text-gray-600">Welcome back! Sign in to continue</p>
+            </div>
+            
+            <!-- Error Message -->
+            <div id="loginError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p class="text-red-600 text-sm text-center"></p>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- Google Sign In -->
+                <button id="googleSignInBtn" class="w-full bg-white border-2 border-gray-200 rounded-xl py-3 px-4 flex items-center justify-center space-x-3 hover:bg-gray-50 transition-colors">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#fbbc05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    <span class="font-medium text-gray-700">Continue with Google</span>
+                    <div id="googleSpinner" class="loading-spinner hidden"></div>
+                </button>
+                
+                <div class="relative">
+                    <hr class="border-gray-200">
+                    <span class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-gray-500 text-sm">or</span>
+                </div>
+                
+                <!-- Email/Password Login Form -->
+                <form id="loginForm" class="space-y-4">
+                    <input 
+                        type="email" 
+                        id="loginEmail" 
+                        placeholder="Email address" 
+                        required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    <input 
+                        type="password" 
+                        id="loginPassword" 
+                        placeholder="Password" 
+                        required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    
+                    <button type="submit" id="loginSubmitBtn" class="w-full bg-blue-500 text-white rounded-xl py-3 px-4 font-medium hover:bg-blue-600 transition-colors flex items-center justify-center">
+                        <span>Sign In</span>
+                        <div id="loginSpinner" class="loading-spinner hidden ml-2"></div>
+                    </button>
+                </form>
+                
+                <div class="text-center space-y-2">
+                    <button id="forgotPassword" class="text-blue-500 text-sm hover:underline">
+                        Forgot your password?
+                    </button>
+                    <p class="text-gray-600">
+                        Don't have an account? 
+                        <button id="goToSignup" class="text-blue-500 font-medium hover:underline">Sign up</button>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Signup Page -->
+    <div id="signupPage" class="auth-page flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">chat here!</h1>
+                <p class="text-gray-600">Create your account to get started</p>
+            </div>
+            
+            <!-- Error Message -->
+            <div id="signupError" class="hidden mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p class="text-red-600 text-sm text-center"></p>
+            </div>
+            
+            <div class="space-y-4">
+                <!-- Google Sign Up -->
+                <button id="googleSignUpBtn" class="w-full bg-white border-2 border-gray-200 rounded-xl py-3 px-4 flex items-center justify-center space-x-3 hover:bg-gray-50 transition-colors">
+                    <svg width="20" height="20" viewBox="0 0 24 24">
+                        <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                        <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                        <path fill="#fbbc05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                        <path fill="#ea4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                    </svg>
+                    <span class="font-medium text-gray-700">Sign up with Google</span>
+                    <div id="googleSignupSpinner" class="loading-spinner hidden"></div>
+                </button>
+                
+                <div class="relative">
+                    <hr class="border-gray-200">
+                    <span class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white px-3 text-gray-500 text-sm">or</span>
+                </div>
+                
+                <!-- Email/Password Signup Form -->
+                <form id="signupForm" class="space-y-4">
+                    <input 
+                        type="text" 
+                        id="signupDisplayName" 
+                        placeholder="Full Name" 
+                        required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    <input 
+                        type="email" 
+                        id="signupEmail" 
+                        placeholder="Email address" 
+                        required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    <input 
+                        type="password" 
+                        id="signupPassword" 
+                        placeholder="Password (min. 6 characters)" 
+                        required
+                        minlength="6"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    <input 
+                        type="password" 
+                        id="confirmPassword" 
+                        placeholder="Confirm Password" 
+                        required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                    
+                    <button type="submit" id="signupSubmitBtn" class="w-full bg-blue-500 text-white rounded-xl py-3 px-4 font-medium hover:bg-blue-600 transition-colors flex items-center justify-center">
+                        <span>Create Account</span>
+                        <div id="signupSpinner" class="loading-spinner hidden ml-2"></div>
+                    </button>
+                </form>
+                
+                <div class="text-center">
+                    <p class="text-gray-600">
+                        Already have an account? 
+                        <button id="goToLogin" class="text-blue-500 font-medium hover:underline">Sign in</button>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen" class="hidden fixed inset-0 bg-white flex items-center justify-center z-50">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-4" style="width: 40px; height: 40px; border-width: 4px;"></div>
+            <p class="text-gray-600">Setting up your chat...</p>
+        </div>
+    </div>
+
+    <!-- Main Chat App -->
+    <div id="chatApp" class="hidden h-screen flex flex-col">
+        <!-- Top Header -->
+        <header class="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+            <!-- Mobile Menu Toggle -->
+            <button id="mobileMenuToggle" class="lg:hidden p-2 rounded-lg hover:bg-gray-100">
+                <i class="fas fa-bars text-gray-600"></i>
+            </button>
+            
+            <!-- App Name -->
+            <div class="flex-1 lg:flex-none text-center lg:text-left">
+                <h1 class="text-xl font-bold text-gray-800">chat here!</h1>
+            </div>
+            
+            <!-- Search Bar (Hidden on mobile, shown on desktop) -->
+            <div class="hidden lg:flex flex-1 max-w-md mx-8 relative">
+                <input 
+                    type="text" 
+                    id="searchInput"
+                    placeholder="Search users..." 
+                    class="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 search-input"
+                >
+                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                <!-- Search Results -->
+                <div id="searchResults" class="absolute top-full mt-2 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden z-50">
+                    <!-- Search results will be populated here -->
+                </div>
+            </div>
+            
+            <!-- User Profile -->
+            <div class="relative">
+                <button id="profileDropdown" class="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100">
+                    <div class="relative">
+                        <img id="userAvatar" src="" alt="User" class="w-8 h-8 rounded-full">
+                        <div id="userStatusIndicator" class="user-status-indicator status-online"></div>
+                    </div>
+                    <span id="userName" class="hidden lg:block font-medium text-gray-700 max-w-32 truncate"></span>
+                    <i class="fas fa-chevron-down text-gray-400 text-sm"></i>
+                </button>
+                
+                <!-- Dropdown Menu -->
+                <div id="profileMenu" class="absolute right-0 top-full mt-2 w-48 bg-white border border-gray-200 rounded-lg shadow-lg hidden z-50">
+                    <button id="myAccount" class="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2">
+                        <i class="fas fa-user text-gray-400"></i>
+                        <span>My Account</span>
+                    </button>
+                    <button id="createGroup" class="w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center space-x-2">
+                        <i class="fas fa-users text-gray-400"></i>
+                        <span>Create Group</span>
+                    </button>
+                    <hr class="my-1">
+                    <button id="logout" class="w-full text-left px-4 py-2 hover:bg-gray-50 text-red-600 flex items-center space-x-2">
+                        <i class="fas fa-sign-out-alt text-red-400"></i>
+                        <span>Logout</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex-1 flex overflow-hidden">
+            <!-- Sidebar -->
+            <div class="sidebar fixed lg:relative inset-y-0 left-0 z-40 w-80 lg:w-80 bg-white border-r border-gray-200 lg:translate-x-0">
+                <!-- Mobile Search (shown only on mobile) -->
+                <div class="lg:hidden p-4 border-b border-gray-200">
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="mobileSearchInput"
+                            placeholder="Search users..." 
+                            class="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                        <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                    </div>
+                    <!-- Mobile Search Results -->
+                    <div id="mobileSearchResults" class="mt-2 bg-white border border-gray-200 rounded-lg shadow-lg hidden">
+                        <!-- Mobile search results will be populated here -->
+                    </div>
+                </div>
+                
+                <!-- Chat List -->
+                <div class="flex-1 overflow-y-auto custom-scroll">
+                    <div class="p-4">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-semibold text-gray-800">Chats</h2>
+                            <button id="newChatBtn" class="p-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition-colors">
+                                <i class="fas fa-plus text-sm"></i>
+                            </button>
+                        </div>
+                        
+                        <div id="chatList" class="space-y-2">
+                            <!-- Chat items will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Sidebar Overlay -->
+            <div id="sidebarOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden hidden"></div>
+
+            <!-- Chat Area -->
+            <div class="flex-1 flex flex-col bg-gray-50">
+                <!-- Welcome Screen -->
+                <div id="welcomeScreen" class="flex-1 flex items-center justify-center">
+                    <div class="text-center px-4">
+                        <div class="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                            <i class="fas fa-comments text-3xl text-blue-500"></i>
+                        </div>
+                        <h2 class="text-2xl font-semibold text-gray-800 mb-2">Welcome to chat here!</h2>
+                        <p class="text-gray-600 mb-6">Select a chat to start messaging or search for users to connect with</p>
+                        <button id="startNewChat" class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition-colors">
+                            Start New Chat
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chat Interface (initially hidden) -->
+                <div id="chatInterface" class="hidden flex-1 flex flex-col">
+                    <!-- Chat Header -->
+                    <div id="chatHeader" class="bg-white border-b border-gray-200 p-4 chat-header-mobile">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-3">
+                                <button id="backToChatList" class="lg:hidden p-1 rounded-lg hover:bg-gray-100">
+                                    <i class="fas fa-arrow-left text-gray-600"></i>
+                                </button>
+                                <div class="relative">
+                                    <img id="chatAvatar" src="" alt="" class="w-10 h-10 rounded-full">
+                                    <div id="chatUserStatus" class="user-status-indicator status-online"></div>
+                                    <span id="memberCount" class="member-count hidden"></span>
+                                </div>
+                                <div>
+                                    <h3 id="chatTitle" class="font-semibold text-gray-900"></h3>
+                                    <div class="flex items-center space-x-2">
+                                        <span id="chatStatus" class="text-sm text-gray-600">Online</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button id="videoCallBtn" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+                                    <i class="fas fa-video"></i>
+                                </button>
+                                <button id="voiceCallBtn" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+                                    <i class="fas fa-phone"></i>
+                                </button>
+                                <button id="pinChatBtn" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+                                    <i class="fas fa-thumbtack"></i>
+                                </button>
+                                <button id="chatInfoBtn" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+                                    <i class="fas fa-info-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Messages Container -->
+                    <div id="messagesContainer" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+                        <!-- Messages will be populated here -->
+                    </div>
+
+                    <!-- Typing Indicator -->
+                    <div id="typingIndicator" class="px-4 py-2 hidden">
+                        <div class="flex items-center space-x-2">
+                            <div class="flex space-x-1">
+                                <div class="w-2 h-2 bg-gray-400 rounded-full typing-indicator"></div>
+                                <div class="w-2 h-2 bg-gray-400 rounded-full typing-indicator" style="animation-delay: 0.2s;"></div>
+                                <div class="w-2 h-2 bg-gray-400 rounded-full typing-indicator" style="animation-delay: 0.4s;"></div>
+                            </div>
+                            <span class="text-sm text-gray-500" id="typingText">Someone is typing...</span>
+                        </div>
+                    </div>
+
+                    <!-- Message Input -->
+                    <div id="messageInput" class="bg-white border-t border-gray-200 p-4">
+                        <div class="flex items-center space-x-2">
+                            <button id="fileUpload" class="p-2 rounded-lg hover:bg-gray-100 text-gray-600">
+                                <i class="fas fa-paperclip"></i>
+                            </button>
+                            <div class="flex-1 relative">
+                                <input 
+                                    type="text" 
+                                    id="messageText"
+                                    placeholder="Type a message..." 
+                                    class="w-full px-4 py-2 pr-12 border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                >
+                                <button id="emojiBtn" class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                    <i class="fas fa-smile"></i>
+                                </button>
+                                <!-- Emoji Picker -->
+                                <div id="emojiPicker" class="emoji-picker absolute bottom-full right-0 mb-2 w-64 p-2 hidden">
+                                    <div class="grid grid-cols-8 gap-1">
+                                        <!-- Emojis will be populated here -->
+                                    </div>
+                                </div>
+                            </div>
+                            <button id="sendMessage" class="p-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                        <!-- File upload input (hidden) -->
+                        <input type="file" id="fileInput" class="hidden" accept="image/*,video/*,.pdf,.doc,.docx">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+            <div class="text-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800">Edit Profile</h2>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="text-center">
+                    <div class="relative inline-block">
+                        <img id="profileAvatar" src="" alt="Profile" class="w-20 h-20 rounded-full mx-auto">
+                        <button id="changeAvatar" class="absolute bottom-0 right-0 bg-blue-500 text-white p-2 rounded-full hover:bg-blue-600">
+                            <i class="fas fa-camera text-sm"></i>
+                        </button>
+                    </div>
+                    <input type="file" id="avatarInput" accept="image/*" class="hidden">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Display Name</label>
+                    <input type="text" id="profileDisplayName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <input type="email" id="profileEmail" disabled class="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bio</label>
+                    <textarea id="profileBio" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Tell others about yourself..."></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                    <select id="userStatus" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="online">Online</option>
+                        <option value="away">Away</option>
+                        <option value="busy">Busy</option>
+                        <option value="offline">Appear Offline</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="flex space-x-3 mt-6">
+                <button id="cancelProfile" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button id="saveProfile" class="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center justify-center">
+                    <span>Save Changes</span>
+                    <div id="profileSaveSpinner" class="loading-spinner hidden ml-2" style="width: 16px; height: 16px;"></div>
+                </button>
+            </div>
+            
+            <button id="closeProfile" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Group Creation Modal -->
+    <div id="groupModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 max-h-[80vh] overflow-y-auto">
+            <div class="text-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800">Create Group</h2>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Group Name</label>
+                    <input type="text" id="groupName" placeholder="Enter group name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Add Members</label>
+                    <div class="relative">
+                        <input type="text" id="memberSearch" placeholder="Search users..." class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div id="memberSearchResults" class="absolute top-full mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg hidden z-10 max-h-48 overflow-y-auto">
+                            <!-- Search results will appear here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Selected Members</label>
+                    <div id="selectedMembers" class="min-h-[60px] max-h-40 overflow-y-auto space-y-2 p-3 border border-gray-200 rounded-lg bg-gray-50">
+                        <p class="text-gray-500 text-sm">No members selected</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex space-x-3 mt-6">
+                <button id="cancelGroup" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button id="createGroupBtn" class="flex-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    Create Group
+                </button>
+            </div>
+            
+            <button id="closeGroup" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Chat Info Modal -->
+    <div id="chatInfoModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+            <div id="chatInfoContent">
+                <!-- Content will be populated dynamically -->
+            </div>
+            <button id="closeChatInfo" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2">
+        <!-- Toast notifications will appear here -->
+    </div>
+
+    <!-- Socket.io -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    
+    <!-- Firebase SDKs -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
